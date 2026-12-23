@@ -1,0 +1,34 @@
+flowchart TD
+    %% Styling
+    classDef external fill:#f4f4f4,stroke:#666,stroke-width:2px;
+    classDef process fill:#e1f5fe,stroke:#0288d1,stroke-width:2px;
+    classDef decision fill:#fff3e0,stroke:#f57c00,stroke-width:2px;
+    classDef storage fill:#e8f5e9,stroke:#388e3c,stroke-width:2px;
+
+    subgraph Ingestion ["1. Capture & Ingestion"]
+        A[Physical Scanner / MFP]:::external --> B[Ingestion Gateway / Watch Folder]:::process
+        B --> C[(Raw Staging Storage)]:::storage
+    end
+
+    subgraph Processing ["2. Processing & Extraction Pipeline"]
+        C --> D[Image Pre-Processing<br/>Deskew, Denoise, Binarize]:::process
+        D --> E[OCR Engine<br/>Text Layer & PDF/A Conversion]:::process
+        E --> F[Classification & IDP<br/>Doc Type & Key-Value Extraction]:::process
+    end
+
+    subgraph QA ["3. Validation & Exception Handling"]
+        F --> G{Confidence &<br/>Business Rules<br/>Passed?}:::decision
+        G -- No / Low Confidence --> H[Human-in-the-Loop UI<br/>Manual Review & Correction]:::external
+        H --> G
+    end
+
+    subgraph Persistence ["4. Persistence & Indexing"]
+        G -- Yes --> I[Persistence Orchestrator]:::process
+        I --> J[(Object / Blob Storage<br/>Immutable PDF/A)]:::storage
+        I --> K[(Relational DB<br/>Metadata, ACLs, Audit Log)]:::storage
+        I --> L[(Search Index<br/>Full-Text & Vectors)]:::storage
+    end
+
+    %% Cleanup & Eventing
+    I -.->|Delete Temp File| C
+    I -.->|Publish DocIngested Event| M([Event Bus / Downstream ERP]):::external
